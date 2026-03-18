@@ -1,34 +1,25 @@
 from fastapi import FastAPI
 from sqlmodel import Session, select
+from .database import engine
+from .models import PizzaSale
 
-from backend.database import create_db_and_tables, engine
-from backend.models import Task
-from backend.schemas import TaskCreate
-
-app = FastAPI(title="Starter API")
-
-
-@app.on_event("startup")
-def on_startup() -> None:
-    create_db_and_tables()
+app = FastAPI()
 
 
 @app.get("/")
-def root() -> dict[str, str]:
-    return {"message": "Backend is running"}
+def root():
+    return {"message": "Pizza API is running"}
 
 
-@app.get("/tasks")
-def get_tasks() -> list[Task]:
+@app.get("/sales/count")
+def sales_count():
     with Session(engine) as session:
-        return list(session.exec(select(Task)).all())
+        sales = session.exec(select(PizzaSale)).all()
+        return {"count": len(sales)}
 
 
-@app.post("/tasks")
-def create_task(task_data: TaskCreate) -> Task:
-    task = Task(title=task_data.title, completed=task_data.completed)
+@app.get("/sales/sample")
+def sales_sample():
     with Session(engine) as session:
-        session.add(task)
-        session.commit()
-        session.refresh(task)
-        return task
+        rows = session.exec(select(PizzaSale).limit(5)).all()
+        return rows

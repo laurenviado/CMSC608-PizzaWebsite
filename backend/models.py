@@ -1,9 +1,19 @@
 from typing import Optional
+from sqlmodel import SQLModel, Field
 
-from sqlmodel import Field, SQLModel
 
+class PizzaSale(SQLModel, table=True):
+    row_id: Optional[int] = Field(default=None, primary_key=True)
 
-class Task(SQLModel, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    title: str
-    completed: bool = False
+    pizza_id: str
+    order_id: int
+    pizza_name_id: str
+    quantity: int
+    order_date: str
+    order_time: str
+    unit_price: float
+    total_price: float
+    pizza_size: str
+    pizza_category: str
+    pizza_ingredients: str
+    pizza_name: str

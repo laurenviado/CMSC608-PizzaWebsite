@@ -1,205 +1,188 @@
-# Python App Skeleton (Flet + FastAPI + SQLite)
+# 🍕 Pizza Sales App (Flet + FastAPI + SQLite)
 
-This project is a starter skeleton for a Python-based application with:
-
-- **Flet** for the frontend UI
-- **FastAPI** for the backend API
-- **SQLite** for local database storage
-- **SQLModel** for models and database access
-
-It is designed so teammates can clone the repo, create a virtual environment, install dependencies, and get both the frontend and backend running quickly.
+This is a full-stack Python project that analyzes pizza sales data using a shared dataset.
 
 ---
 
-## Project Structure
+## 🚀 Tech Stack
 
-```text
-python_flet_fastapi_skeleton/
+* Frontend: Flet
+* Backend: FastAPI
+* Database: SQLite
+* ORM: SQLModel
+
+---
+
+## 📁 Project Structure
+
+```id="tree1"
+your-project/
 ├── backend/
 │   ├── __init__.py
-│   ├── database.py
 │   ├── main.py
+│   ├── database.py
 │   ├── models.py
-│   └── schemas.py
+│   ├── seed_data.py
+│   └── app.db        # auto-generated
+│
 ├── frontend/
-│   ├── __init__.py
 │   └── app.py
-├── .gitignore
+│
+├── data/
+│   └── pizza_sales.csv   # already included ✅
+│
 ├── requirements.txt
+├── .gitignore
 └── README.md
 ```
 
 ---
 
-## 1. Clone the repository
+## ⚙️ Setup (Super Simple)
 
-```bash
-git clone <your-repo-url>
-cd <your-repo-folder>
+### 1. Clone the repo
+
+```id="cmd1"
+git clone https://github.com/YOUR-USERNAME/YOUR-REPO.git
+cd YOUR-REPO
 ```
 
 ---
 
-## 2. Create and activate a virtual environment
+### 2. Create virtual environment
 
-### Mac/Linux
+#### Mac/Linux
 
-```bash
+```id="cmd2"
 python3 -m venv venv
 source venv/bin/activate
 ```
 
-### Windows (PowerShell)
+#### Windows
 
-```powershell
+```id="cmd3"
 python -m venv venv
-venv\Scripts\Activate.ps1
+venv\Scripts\activate
 ```
 
 ---
 
-## 3. Install dependencies
+### 3. Install dependencies
 
-```bash
+```id="cmd4"
 pip install -r requirements.txt
 ```
 
 ---
 
-## 4. Run the backend
+### 4. Create and seed the database
 
-From the project root:
-
-```bash
-uvicorn backend.main:app --reload
+```id="cmd5"
+python -m backend.seed_data
 ```
 
-The backend will run at:
+This will:
 
-```text
-http://127.0.0.1:8000
-```
-
-You can test it in the docs page:
-
-```text
-http://127.0.0.1:8000/docs
-```
+* create `backend/app.db`
+* load all pizza sales data into SQLite
 
 ---
 
-## 5. Run the frontend
+### 5. Run the backend
 
-Open a second terminal in the same project folder, activate the virtual environment again, then run:
+```id="cmd6"
+uvicorn backend.main:app --reload
+```
 
-```bash
+Open:
+
+```id="cmd7"
+http://127.0.0.1:8000
+```
+
+Try:
+
+* `/sales/count`
+* `/sales/sample`
+
+---
+
+### 6. Run the frontend
+
+```id="cmd8"
 python frontend/app.py
 ```
 
 ---
 
-## 6. What this starter app does
+## 🧠 Developer Notes
 
-This starter project includes a very small task list example:
+### 🔹 Import Rules (IMPORTANT)
 
-- The **FastAPI backend** stores tasks in SQLite
-- The **Flet frontend** displays tasks and allows users to add a new one
+Inside `backend/`, always use:
 
-This is just a skeleton so the team can start building real features on top of it.
-
----
-
-## 7. SQLite notes
-
-- SQLite is stored locally as a file named `app.db`
-- The DB file is created automatically when the backend starts
-- For now, the DB is kept out of git using `.gitignore`
-
----
-
-## 8. Recommended workflow for teammates
-
-1. Pull the latest changes
-2. Create/activate the virtual environment
-3. Install dependencies from `requirements.txt`
-4. Start the backend
-5. Start the frontend
-6. Build features in separate branches
-
----
-
-## 9. Helpful commands
-
-### Freeze dependencies after installing something new
-
-```bash
-pip freeze > requirements.txt
+```id="imp1"
+from .database import engine
+from .models import PizzaSale
 ```
 
-### Run backend with reload
+---
 
-```bash
+### 🔹 Run scripts correctly
+
+Always run from root:
+
+```id="run1"
+python -m backend.seed_data
+```
+
+---
+
+### 🔹 Database file
+
+* Generated automatically:
+  `backend/app.db`
+
+* Safe to delete and regenerate anytime
+
+---
+
+## 👥 Team Workflow
+
+Typical flow:
+
+```id="flow1"
+git pull
+pip install -r requirements.txt
+python -m backend.seed_data   # only needed first time or after reset
 uvicorn backend.main:app --reload
 ```
 
-### Run frontend
+---
 
-```bash
-python frontend/app.py
+## ❗ Troubleshooting
+
+### ModuleNotFoundError
+
+* Make sure you're running from project root
+* Use `python -m backend.seed_data`
+* Use relative imports (`.`)
+
+---
+
+### Database not updating
+
+Delete and re-seed:
+
+```id="fix1"
+rm backend/app.db
+python -m backend.seed_data
 ```
 
 ---
 
-## 10. First suggested next steps
+## 🎉 You're Ready
 
-- Add more database models
-- Add CRUD endpoints for your real entities
-- Replace the sample task UI with your actual app screens
-- Add environment variables/config later if needed
-- Add tests once the main structure is stable
+Everything should work out-of-the-box after cloning.
 
----
-
-## 11. Common issues
-
-### `ModuleNotFoundError`
-Make sure you:
-- activated the virtual environment
-- installed dependencies with `pip install -r requirements.txt`
-- are running commands from the project root
-
-### Frontend cannot reach backend
-Make sure the FastAPI server is running on:
-
-```text
-http://127.0.0.1:8000
-```
-
-### SQLite file not showing up
-The `app.db` file is created only after the backend starts and initializes the database.
-
----
-
-## 12. Git setup for an empty GitHub repo
-
-If this project is being added to a brand new empty GitHub repo:
-
-```bash
-git init
-git add .
-git commit -m "Initial skeleton project"
-git branch -M main
-git remote add origin <your-repo-url>
-git push -u origin main
-```
-
----
-
-## 13. Team note
-
-Try to keep the architecture split like this:
-
-- **frontend/** = Flet UI
-- **backend/** = API + database logic
-
-That separation will make the project easier to maintain and easier to scale later.
+No extra downloads needed ✅

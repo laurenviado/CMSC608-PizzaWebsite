@@ -177,8 +177,36 @@ def sales_count():
         return {"count": len(sales)}
 
 
-@app.get("/sales/sample")
-def sales_sample():
+@app.get("/menu")
+def get_menu():
     with Session(engine) as session:
-        rows = session.exec(select(PizzaSale).limit(5)).all()
-        return rows
+        rows = session.exec(select(PizzaSale)).all()
+
+    grouped = {}
+
+    for row in rows:
+        name = row.pizza_name
+
+        if name not in grouped:
+            grouped[name] = {
+                "pizza_name": row.pizza_name,
+                "pizza_category": row.pizza_category,
+                "pizza_ingredients": row.pizza_ingredients,
+                "sizes": []
+            }
+
+        size_entry = {
+            "pizza_size": row.pizza_size,
+            "unit_price": row.unit_price,
+        }
+
+        if size_entry not in grouped[name]["sizes"]:
+            grouped[name]["sizes"].append(size_entry)
+
+    menu = list(grouped.values())
+    menu.sort(key=lambda x: x["pizza_name"])
+
+    for item in menu:
+        item["sizes"].sort(key=lambda s: s["pizza_size"])
+
+    return menu

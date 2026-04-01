@@ -1,0 +1,10 @@
+class AppColors:
+    PRIMARY = "#C0392B"
+    PRIMARY_DARK = "#922B21"
+    BACKGROUND = "#F8F5F0"
+    SURFACE = "#FFF8F0"
+    TEXT = "#1F2933"
+    MUTED_TEXT = "#6B7280"
+    ACCENT = "#E09F3E"
+    OUTLINE = "#D6CFC7"
+    WHITE = "#FFFFFF"

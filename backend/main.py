@@ -1,15 +1,174 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware # so requests aren't blocked
 from sqlmodel import Session, select
-from .database import engine
-from .models import PizzaSale
+from typing import List, Optional
+from datetime import datetime
+
+from .database import engine, create_db_and_tables
+from .models import PizzaSale, Order, OrderItem, Review
+from .schemas import OrderCreate, OrderItemCreate, OrderRead, ReviewCreate, ReviewRead
 
 app = FastAPI()
 
+# flet and fast api work on different ports,
+# this is used to prevent requests from being blocked
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
+@app.on_event("startup")
+def on_startup():
+    create_db_and_tables()
+
+
+# --- health check ---
 @app.get("/")
 def root():
     return {"message": "Pizza API is running"}
 
+
+# --- menu ---
+
+@app.get("/pizzas")
+def get_pizzas():
+    # returns unique pizzas for the menu (name, size, category, price)
+    with Session(engine) as session:
+        rows = session.exec(select(PizzaSale)).all()
+        seen = {}
+        for row in rows:
+            key = (row.pizza_name, row.pizza_size)
+            if key not in seen:
+                seen[key] = {
+                    "pizza_name": row.pizza_name,
+                    "pizza_size": row.pizza_size,
+                    "pizza_category": row.pizza_category,
+                    "pizza_ingredients": row.pizza_ingredients,
+                    "unit_price": row.unit_price,
+                }
+        return list(seen.values())
+
+
+# --- orders ---
+
+@app.post("/orders", response_model=OrderRead)
+def create_order(order_data: OrderCreate):
+    # place a new order with line items
+    with Session(engine) as session:
+        order = Order(
+            customer_name=order_data.customer_name,
+            email=order_data.email,
+            phone=order_data.phone,
+            order_type=order_data.order_type,
+            address_street=order_data.address_street,
+            address_city=order_data.address_city,
+            address_zip=order_data.address_zip,
+            subtotal=order_data.subtotal,
+            discount_amount=order_data.discount_amount,
+            tax_amount=order_data.tax_amount,
+            delivery_fee=order_data.delivery_fee,
+            total_amount=order_data.total_amount,
+        )
+        session.add(order)
+        session.flush()
+
+        for item_data in order_data.items:
+            item = OrderItem(order_id=order.order_id, **item_data.dict())
+            session.add(item)
+
+        session.commit()
+        session.refresh(order)
+        return order
+
+
+@app.get("/orders", response_model=List[OrderRead])
+def get_orders(status: Optional[str] = None, order_type: Optional[str] = None):
+    # list all orders / optionally filter by status or order_type
+    with Session(engine) as session:
+        query = select(Order)
+        if status:
+            query = query.where(Order.order_status == status)
+        if order_type:
+            query = query.where(Order.order_type == order_type)
+        return session.exec(query).all()
+
+
+@app.get("/orders/{order_id}", response_model=OrderRead)
+def get_order(order_id: int):
+    # get a single order by id including its items
+    with Session(engine) as session:
+        order = session.get(Order, order_id)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+        return order
+
+
+# --- reviews ---
+
+@app.post("/reviews", response_model=ReviewRead)
+def submit_review(review_data: ReviewCreate):
+    # submit a review for a completed order
+    with Session(engine) as session:
+        order = session.get(Order, review_data.order_id)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+
+        review = Review(**review_data.dict())
+        session.add(review)
+        session.commit()
+        session.refresh(review)
+        return review
+
+
+@app.get("/reviews", response_model=List[ReviewRead])
+def get_reviews(order_id: Optional[int] = None):
+    # get all reviews / optionally filter by order_id
+    with Session(engine) as session:
+        query = select(Review)
+        if order_id:
+            query = query.where(Review.order_id == order_id)
+        return session.exec(query).all()
+
+
+# --- management dashboard ---
+
+@app.get("/dashboard/summary")
+def dashboard_summary():
+    # returns aggregate stats for the management dashboard
+    with Session(engine) as session:
+        orders = session.exec(select(Order)).all()
+
+        active_statuses = {"placed", "preparing", "out_for_delivery", "ready"}
+        status_counts = {}
+        for o in orders:
+            status_counts[o.order_status] = status_counts.get(o.order_status, 0) + 1
+
+        recent_orders = sorted(orders, key=lambda o: o.created_at, reverse=True)[:10]
+
+        return {
+            "total_orders": len(orders),
+            "total_revenue": sum(o.total_amount for o in orders),
+            "pickup_count": sum(1 for o in orders if o.order_type == "pickup"),
+            "delivery_count": sum(1 for o in orders if o.order_type == "delivery"),
+            "active_orders": sum(1 for o in orders if o.order_status in active_statuses),
+            "orders_by_status": status_counts,
+            "recent_orders": [
+                {
+                    "order_id": o.order_id,
+                    "customer_name": o.customer_name,
+                    "order_type": o.order_type,
+                    "total_amount": o.total_amount,
+                    "order_status": o.order_status,
+                    "created_at": o.created_at,
+                }
+                for o in recent_orders
+            ],
+        }
+
+
+# --- misc ---
 
 @app.get("/sales/count")
 def sales_count():

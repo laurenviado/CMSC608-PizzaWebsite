@@ -1,67 +1,72 @@
+import os
 import flet as ft
-import requests
 
-API_URL = "http://127.0.0.1:8000"
+from screens.launch_screen import launch_screen
+from screens.management_login_screen import management_login_screen
+from screens.customer_home_screen import customer_home_screen
+from screens.menu_screen import menu_screen
+from screens.cart_screen import cart_screen
+from screens.checkout_screen import checkout_screen
+from screens.order_tracking_screen import order_tracking_screen
+from screens.current_orders_screen import current_orders_screen
+from theme.app_colors import AppColors
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 
 
-def main(page: ft.Page) -> None:
-    page.title = "Starter Flet App"
-    page.padding = 20
+def main(page: ft.Page):
+    page.title = "Pizza Website"
+    page.window_width = 400
+    page.window_height = 800
+    page.padding = 0
+    page.bgcolor = AppColors.BACKGROUND
+    page.theme_mode = ft.ThemeMode.LIGHT
 
-    title = ft.Text("Starter Task App", size=28, weight=ft.FontWeight.BOLD)
-    task_input = ft.TextField(label="New task", expand=True)
-    task_list = ft.Column(spacing=10)
-    status_text = ft.Text("")
+    if not hasattr(page, "cart_items"):
+        page.cart_items = []
 
-    def load_tasks() -> None:
-        task_list.controls.clear()
-        try:
-            response = requests.get(f"{API_URL}/tasks", timeout=5)
-            response.raise_for_status()
-            tasks = response.json()
+    if not hasattr(page, "current_route"):
+        page.current_route = "/"
 
-            if not tasks:
-                task_list.controls.append(ft.Text("No tasks yet."))
-            else:
-                for task in tasks:
-                    check = "✅" if task.get("completed") else "⬜"
-                    task_list.controls.append(ft.Text(f"{check} {task.get('title', '')}"))
+    content_container = ft.Container(expand=True)
 
-            status_text.value = ""
-        except Exception as exc:
-            status_text.value = f"Could not load tasks: {exc}"
+    def render_route():
+        route = page.current_route
+
+        if route == "/":
+            view = launch_screen(page)
+        elif route == "/management-login":
+            view = management_login_screen(page)
+        elif route == "/customer-home":
+            view = customer_home_screen(page)
+        elif route == "/menu":
+            view = menu_screen(page)
+        elif route == "/cart":
+            view = cart_screen(page)
+        elif route == "/checkout":
+            view = checkout_screen(page)
+        elif route == "/order-tracking":
+            view = order_tracking_screen(page)
+        elif route == "/current-orders":
+            view = current_orders_screen(page)
+        else:
+            view = launch_screen(page)
+
+        content_container.content = ft.Column(
+            expand=True,
+            controls=view.controls
+        )
         page.update()
 
-    def add_task(e) -> None:
-        value = task_input.value.strip()
-        if not value:
-            status_text.value = "Please enter a task title."
-            page.update()
-            return
+    def navigate(route: str):
+        page.current_route = route
+        render_route()
 
-        try:
-            response = requests.post(
-                f"{API_URL}/tasks",
-                json={"title": value, "completed": False},
-                timeout=5,
-            )
-            response.raise_for_status()
-            task_input.value = ""
-            status_text.value = "Task added."
-            load_tasks()
-        except Exception as exc:
-            status_text.value = f"Could not add task: {exc}"
-            page.update()
+    page.navigate = navigate
 
-    page.add(
-        title,
-        ft.Row([task_input, ft.ElevatedButton("Add", on_click=add_task)]),
-        status_text,
-        ft.Divider(),
-        task_list,
-    )
-
-    load_tasks()
+    page.add(content_container)
+    render_route()
 
 
-ft.app(target=main)
+ft.app(target=main, assets_dir=ASSETS_DIR)

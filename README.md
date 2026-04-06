@@ -1,36 +1,51 @@
-# 🍕 Pizza Sales App (Flet + FastAPI + SQLite)
+# 🍕 Pizza Ordering System (Flet + FastAPI + SQLite)
 
-This is a full-stack Python project that analyzes pizza sales data using a shared dataset.
+A full-stack Python pizza ordering application with customer ordering flow and management dashboard.
 
 ---
 
 ## 🚀 Tech Stack
 
-* Frontend: Flet
-* Backend: FastAPI
-* Database: SQLite
-* ORM: SQLModel
+* **Frontend:** Flet (Python GUI framework)
+* **Backend:** FastAPI
+* **Database:** SQLite
+* **ORM:** SQLModel
 
 ---
 
 ## 📁 Project Structure
 
-```id="tree1"
-your-project/
+```
+CMSC608-PizzaWebsite/
 ├── backend/
 │   ├── __init__.py
-│   ├── main.py
-│   ├── database.py
-│   ├── models.py
-│   ├── seed_data.py
-│   └── app.db        # auto-generated
+│   ├── main.py           # FastAPI app & endpoints
+│   ├── database.py       # DB connection
+│   ├── models.py         # SQLModel tables
+│   ├── schemas.py        # Pydantic schemas
+│   ├── seed_data.py      # DB seeding script
+│   └── app.db            # SQLite database (auto-generated)
 │
 ├── frontend/
-│   └── app.py
+│   ├── app.py            # Main Flet app
+│   ├── assets/           # Images, icons
+│   ├── screens/          # UI screens
+│   │   ├── launch_screen.py
+│   │   ├── customer_home_screen.py
+│   │   ├── menu_screen.py
+│   │   ├── cart_screen.py
+│   │   ├── checkout_screen.py
+│   │   ├── order_tracking_screen.py
+│   │   ├── management_login_screen.py
+│   │   ├── dashboard_screen.py
+│   │   └── current_orders_screen.py
+│   ├── theme/            # Color schemes
+│   └── utils/            # API helper, order status utils
 │
 ├── data/
-│   └── pizza_sales.csv   # already included ✅
+│   └── pizza_sales.csv   # Seed data for menu items
 │
+├── run.ps1               # PowerShell startup script (Windows)
 ├── requirements.txt
 ├── .gitignore
 └── README.md
@@ -42,9 +57,9 @@ your-project/
 
 ### 1. Clone the repo
 
-```id="cmd1"
-git clone https://github.com/YOUR-USERNAME/YOUR-REPO.git
-cd YOUR-REPO
+```bash
+git clone https://github.com/laurenviado/CMSC608-PizzaWebsite.git
+cd CMSC608-PizzaWebsite
 ```
 
 ---
@@ -53,65 +68,106 @@ cd YOUR-REPO
 
 #### Mac/Linux
 
-```id="cmd2"
-python3 -m venv venv
-source venv/bin/activate
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
 ```
 
 #### Windows
 
-```id="cmd3"
-python -m venv venv
-venv\Scripts\activate
+```bash
+python -m venv .venv
+.venv\Scripts\activate
 ```
 
 ---
 
 ### 3. Install dependencies
 
-```id="cmd4"
+```bash
 pip install -r requirements.txt
 ```
+
+**Note:** Requirements include FastAPI, SQLModel, Uvicorn, Pandas, Flet, and more.
 
 ---
 
 ### 4. Create and seed the database
 
-```id="cmd5"
+```bash
 python -m backend.seed_data
 ```
 
 This will:
 
-* create `backend/app.db`
-* load all pizza sales data into SQLite
+* Create `backend/app.db`
+* Load pizza menu data from `data/pizza_sales.csv`
+* Create tables: `PizzaSale`, `Order`, `OrderItem`, `Review`
 
 ---
 
-### 5. Run the backend
+### 5. Run the app
 
-```id="cmd6"
+#### Option A: Quick Start (Windows)
+
+```bash
+.\run.ps1
+```
+
+This PowerShell script will automatically start both the backend and frontend in separate windows.
+
+#### Option B: Manual Start
+
+**Terminal 1 - Backend:**
+```bash
 uvicorn backend.main:app --reload
 ```
 
-Open:
-
-```id="cmd7"
-http://127.0.0.1:8000
+**Terminal 2 - Frontend:**
+```bash
+python frontend/app.py
 ```
 
-Try:
-
-* `/sales/count`
-* `/sales/sample`
+The backend will run at `http://127.0.0.1:8000` and the Flet frontend will open in a new window.
 
 ---
 
-### 6. Run the frontend
+## 🎯 Features
 
-```id="cmd8"
-python frontend/app.py
-```
+### Customer Flow
+1. **Launch Screen** - Choose between customer ordering or management login
+2. **Menu Screen** - Browse pizzas by category, add to cart
+3. **Cart Screen** - Review items, adjust quantities
+4. **Checkout Screen** - Enter contact info, choose pickup/delivery
+5. **Order Tracking** - Real-time order status updates
+
+### Management Flow
+1. **Management Login** - Secure login for staff
+2. **Dashboard** - View stats (total orders, revenue, active orders)
+3. **Current Orders** - Manage and update order statuses
+
+---
+
+## 📡 API Endpoints
+
+### Menu
+- `GET /pizzas` - Get all unique pizzas with pricing
+- `GET /menu` - Alternative menu endpoint
+
+### Orders
+- `POST /orders` - Create a new order
+- `GET /orders` - List all orders (filterable by status/type)
+- `GET /orders/{order_id}` - Get specific order details
+
+### Reviews
+- `POST /reviews` - Submit a review for an order
+- `GET /reviews` - Get all reviews (filterable by order_id)
+
+### Dashboard
+- `GET /dashboard/summary` - Get management dashboard stats
+
+### Health Check
+- `GET /` - API status check
 
 ---
 
@@ -119,21 +175,32 @@ python frontend/app.py
 
 ### 🔹 Import Rules (IMPORTANT)
 
-Inside `backend/`, always use:
+Inside `backend/`, always use relative imports:
 
-```id="imp1"
+```python
 from .database import engine
-from .models import PizzaSale
+from .models import PizzaSale, Order, OrderItem, Review
+from .schemas import OrderCreate, OrderRead
 ```
 
 ---
 
 ### 🔹 Run scripts correctly
 
-Always run from root:
+Always run from project root:
 
-```id="run1"
+```bash
 python -m backend.seed_data
+```
+
+### 🔹 Frontend API Calls
+
+The frontend uses `frontend/utils/api.py` to make HTTP requests to the backend:
+
+```python
+from utils.api import get, post
+data = get("/pizzas")
+order = post("/orders", order_data)
 ```
 
 ---
@@ -151,11 +218,17 @@ python -m backend.seed_data
 
 Typical flow:
 
-```id="flow1"
+```bash
 git pull
 pip install -r requirements.txt
 python -m backend.seed_data   # only needed first time or after reset
-uvicorn backend.main:app --reload
+.\run.ps1                     # Windows: start both backend and frontend
+```
+
+Or manually:
+```bash
+uvicorn backend.main:app --reload  # Terminal 1
+python frontend/app.py              # Terminal 2
 ```
 
 ---
@@ -174,15 +247,42 @@ uvicorn backend.main:app --reload
 
 Delete and re-seed:
 
-```id="fix1"
+```bash
+# Mac/Linux
 rm backend/app.db
 python -m backend.seed_data
+
+# Windows
+del backend\app.db
+python -m backend.seed_data
 ```
+
+### Port already in use
+
+If port 8000 is already in use, change it:
+
+```bash
+uvicorn backend.main:app --reload --port 8001
+```
+
+Then update `frontend/utils/api.py` to use the new port.
 
 ---
 
 ## 🎉 You're Ready
 
-Everything should work out-of-the-box after cloning.
+Everything should work out-of-the-box after cloning!
+
+### Quick Test:
+1. Run `.\run.ps1` (Windows) or start backend + frontend manually
+2. Click "Continue as Guest" on the launch screen
+3. Browse the menu and add items to your cart
+4. Complete checkout with pickup or delivery
+5. Track your order in real-time
+
+### Management Access:
+- Click "Management Login" on the launch screen
+- View dashboard with order statistics
+- Manage current orders and update statuses
 
 No extra downloads needed ✅

@@ -1,9 +1,18 @@
 import flet as ft
 from theme.app_colors import AppColors
 from utils.order_status import get_auto_status
+from utils.api import post, get as api_get
 
 def order_tracking_screen(page: ft.Page) -> ft.View:
     current_order = getattr(page, "current_order", None)
+
+    if current_order:
+        try:
+            refreshed = api_get(f"/orders/{current_order['order_id']}")
+            refreshed["estimated_time"] = current_order.get("estimated_time", "20-30 min")
+            current_order = refreshed
+        except Exception:
+            pass  # fall back to the in-memory version
 
     if not current_order:
         return ft.View(
@@ -143,18 +152,24 @@ def order_tracking_screen(page: ft.Page) -> ft.View:
     review_message = ft.Text("", size=14, color=AppColors.PRIMARY)
 
     def submit_review(e):
-        if not hasattr(page, "reviews"):
-            page.reviews = []
+        if not comments_field.value.strip():
+            review_message.value = "Please enter a comment before submitting."
+            page.update()
+            return
 
-        page.reviews.append(
-            {
-                "order_id": current_order["order_id"],
-                "rating": rating_dropdown.value,
-                "comments": comments_field.value.strip(),
-            }
-        )
+        payload = {
+            "order_id": current_order["order_id"],
+            "customer_name": current_order.get("customer_name", "Guest"),
+            "rating": int(rating_dropdown.value),
+            "feedback": comments_field.value.strip(),
+        }
 
-        review_message.value = "Thank you for your feedback!"
+        try:
+            post("/reviews", payload)
+            review_message.value = "Thank you for your feedback!"
+        except Exception as ex:
+            review_message.value = f"Could not submit review: {ex}"
+
         page.update()
 
     return ft.View(

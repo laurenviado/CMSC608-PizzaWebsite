@@ -1,12 +1,12 @@
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware # so requests aren't blocked
+from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session, select
 from typing import List, Optional
 from datetime import datetime
 
 from .database import engine, create_db_and_tables
 from .models import PizzaSale, Order, OrderItem, Review
-from .schemas import OrderCreate, OrderItemCreate, OrderRead, ReviewCreate, ReviewRead
+from .schemas import OrderCreate, OrderItemCreate, OrderItemRead, OrderRead, ReviewCreate, ReviewRead
 
 app = FastAPI()
 
@@ -34,7 +34,6 @@ def root():
 
 @app.get("/pizzas")
 def get_pizzas():
-    # returns unique pizzas for the menu (name, size, category, price)
     with Session(engine) as session:
         rows = session.exec(select(PizzaSale)).all()
         seen = {}
@@ -49,6 +48,36 @@ def get_pizzas():
                     "unit_price": row.unit_price,
                 }
         return list(seen.values())
+
+
+# --- helper to build OrderRead inside a session ---
+
+def _build_order_read(order: Order) -> OrderRead:
+    return OrderRead(
+        order_id=order.order_id,
+        customer_name=order.customer_name,
+        email=order.email,
+        phone=order.phone,
+        order_type=order.order_type,
+        order_status=order.order_status,
+        subtotal=order.subtotal,
+        discount_amount=order.discount_amount,
+        tax_amount=order.tax_amount,
+        delivery_fee=order.delivery_fee,
+        total_amount=order.total_amount,
+        created_at=order.created_at,
+        items=[
+            OrderItemRead(
+                order_item_id=i.order_item_id,
+                pizza_name=i.pizza_name,
+                pizza_size=i.pizza_size,
+                unit_price=i.unit_price,
+                quantity=i.quantity,
+                special_instructions=i.special_instructions,
+            )
+            for i in order.items
+        ],
+    )
 
 
 # --- orders ---
@@ -80,7 +109,7 @@ def create_order(order_data: OrderCreate):
 
         session.commit()
         session.refresh(order)
-        return order
+        return _build_order_read(order)
 
 
 @app.get("/orders", response_model=List[OrderRead])
@@ -92,7 +121,8 @@ def get_orders(status: Optional[str] = None, order_type: Optional[str] = None):
             query = query.where(Order.order_status == status)
         if order_type:
             query = query.where(Order.order_type == order_type)
-        return session.exec(query).all()
+        orders = session.exec(query).all()
+        return [_build_order_read(o) for o in orders]
 
 
 @app.get("/orders/{order_id}", response_model=OrderRead)
@@ -102,7 +132,7 @@ def get_order(order_id: int):
         order = session.get(Order, order_id)
         if not order:
             raise HTTPException(status_code=404, detail="Order not found")
-        return order
+        return _build_order_read(order)
 
 
 # --- reviews ---

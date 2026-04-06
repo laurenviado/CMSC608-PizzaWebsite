@@ -9,6 +9,7 @@ from screens.cart_screen import cart_screen
 from screens.checkout_screen import checkout_screen
 from screens.order_tracking_screen import order_tracking_screen
 from screens.current_orders_screen import current_orders_screen
+from screens.dashboard_screen import dashboard_screen
 from theme.app_colors import AppColors
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -50,6 +51,8 @@ def main(page: ft.Page):
             view = order_tracking_screen(page)
         elif route == "/current-orders":
             view = current_orders_screen(page)
+        elif route == "/dashboard":
+            view = dashboard_screen(page)
         else:
             view = launch_screen(page)
 

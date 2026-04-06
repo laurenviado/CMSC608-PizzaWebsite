@@ -42,14 +42,13 @@ def management_login_screen(page: ft.Page) -> ft.View:
 
     def handle_sign_in(e):
         if (
-            username_field.value == MANAGER_USERNAME
-            and password_field.value == MANAGER_PASSWORD
+                username_field.value == MANAGER_USERNAME
+                and password_field.value == MANAGER_PASSWORD
         ):
-            message_text.value = "Login successful"
+            page.navigate("/dashboard")
         else:
             message_text.value = "Invalid username or password"
-
-        page.update()
+            page.update()
 
     def go_back(e):
         page.navigate("/")

@@ -1,12 +1,10 @@
 import flet as ft
 from theme.app_colors import AppColors
 from utils.order_status import get_auto_status, is_active_order
+from utils.api import get as api_get
 
 
 def current_orders_screen(page: ft.Page) -> ft.View:
-    if not hasattr(page, "orders"):
-        page.orders = []
-
     orders_column = ft.Column(spacing=12)
 
     def open_order(order):
@@ -16,7 +14,15 @@ def current_orders_screen(page: ft.Page) -> ft.View:
     def render_orders():
         orders_column.controls.clear()
 
-        active_orders = [order for order in page.orders if is_active_order(order)]
+        try:
+            all_orders = api_get("/orders")
+        except Exception as ex:
+            orders_column.controls.append(
+                ft.Text(f"Could not load orders: {ex}", color=AppColors.PRIMARY)
+            )
+            return
+
+        active_orders = [order for order in all_orders if is_active_order(order)]
 
         if not active_orders:
             orders_column.controls.append(

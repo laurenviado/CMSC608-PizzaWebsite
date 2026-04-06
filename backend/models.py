@@ -36,6 +36,7 @@ class Order(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     items: List["OrderItem"] = Relationship(back_populates="order")
+    reviews: List["Review"] = Relationship(back_populates="order")
 
 
 class OrderItem(SQLModel, table=True):

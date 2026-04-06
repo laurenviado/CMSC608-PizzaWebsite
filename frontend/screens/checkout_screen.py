@@ -1,5 +1,7 @@
 import flet as ft
+import requests
 from theme.app_colors import AppColors
+from utils.api import post
 from datetime import datetime
 
 DELIVERY_FEE = 3.99
@@ -224,37 +226,46 @@ def checkout_screen(page: ft.Page) -> ft.View:
         delivery_fee = DELIVERY_FEE if selected_order_type == "delivery" else 0
         total_amount = discounted_subtotal + tax_amount + delivery_fee
 
-        if not hasattr(page, "orders"):
-            page.orders = []
-
-        order_id = 1000 + len(page.orders) + 1
-
-        order_data = {
-            "order_id": order_id,
+        payload = {
             "customer_name": name_field.value,
-            "customer_email": email_field.value,
-            "customer_phone": phone_field.value,
+            "email": email_field.value,
+            "phone": phone_field.value,
             "order_type": selected_order_type,
-            "street_address": address_field.value,
-            "city": city_field.value,
-            "state": state_field.value,
-            "zip_code": zip_field.value,
+            "address_street": address_field.value,
+            "address_city": city_field.value,
+            "address_zip": zip_field.value,
             "subtotal": subtotal,
             "discount_amount": discount_amount,
             "tax_amount": tax_amount,
             "delivery_fee": delivery_fee,
             "total_amount": total_amount,
-            "order_status": "placed",
-            "created_at": datetime.now().isoformat(),
-            "estimated_time": "15-20 min" if selected_order_type == "pickup" else "25-35 min",
-            "items": [dict(item) for item in page.cart_items],
+            "items": [
+                {
+                    "pizza_name": item["pizza_name"],
+                    "pizza_size": item["pizza_size"],
+                    "unit_price": item["unit_price"],
+                    "quantity": 1,
+                    "special_instructions": item.get("special_instructions", ""),
+                }
+                for item in page.cart_items
+            ],
         }
 
-        page.orders.append(order_data)
-        page.current_order = order_data
-        page.cart_items = []
+        try:
+            order_data = post("/orders", payload)
+            order_data["estimated_time"] = (
+                "15-20 min" if selected_order_type == "pickup" else "25-35 min"
+            )
+            # items come back from the API; fall back to cart items if missing
+            if not order_data.get("items"):
+                order_data["items"] = [dict(i) for i in page.cart_items]
 
-        page.navigate("/order-tracking")
+            page.current_order = order_data
+            page.cart_items = []
+            page.navigate("/order-tracking")
+        except Exception as ex:
+            message_text.value = f"Could not place order: {ex}"
+            page.update()
 
     order_type_dropdown.on_change = update_order_type_state
 

@@ -1,6 +1,7 @@
 import flet as ft
 from theme.app_colors import AppColors
 from utils.api import get as api_get
+from utils.api import patch as api_patch
 
 
 def dashboard_screen(page: ft.Page) -> ft.View:
@@ -76,6 +77,16 @@ def dashboard_screen(page: ft.Page) -> ft.View:
             )
         )
 
+        def update_status(order_id, new_status):
+                try:
+                    api_patch(f"/orders/{order_id}/status", {"order_status": new_status})
+                    load_dashboard()
+                    page.update()
+                except Exception as e:
+                    error_text.value = f"Failed to update: {e}"
+                    page.update()
+
+
         # --- recent orders table ---
         recent_orders_column.controls.append(
             ft.Text(
@@ -87,6 +98,23 @@ def dashboard_screen(page: ft.Page) -> ft.View:
         )
 
         for order in data.get("recent_orders", []):
+            dropdown = ft.Dropdown(
+                value=order["order_status"],
+                width=160,
+                options=[
+                    ft.dropdown.Option("placed"),
+                    ft.dropdown.Option("preparing"),
+                    ft.dropdown.Option("ready"),
+                    ft.dropdown.Option("out_for_delivery"),
+                    ft.dropdown.Option("completed"),
+                    ft.dropdown.Option("cancelled"),
+                ],
+            )
+
+            dropdown.on_change = lambda e, oid=order["order_id"]: update_status(
+                    oid, e.control.value
+                )
+            
             recent_orders_column.controls.append(
                 ft.Container(
                     bgcolor=AppColors.SURFACE,
@@ -107,11 +135,17 @@ def dashboard_screen(page: ft.Page) -> ft.View:
                                         weight=ft.FontWeight.BOLD,
                                         color=AppColors.TEXT,
                                     ),
+                            ft.Row(
+                                spacing=10,
+                                controls=[
                                     ft.Text(
-                                        f'{order["order_type"].title()}  •  {order["order_status"].replace("_", " ").title()}',
+                                        order["order_type"].title(),
                                         size=13,
                                         color=AppColors.MUTED_TEXT,
                                     ),
+                                    dropdown,
+                                ],
+                            ),
                                 ],
                             ),
                             ft.Text(
@@ -124,6 +158,7 @@ def dashboard_screen(page: ft.Page) -> ft.View:
                     ),
                 )
             )
+
 
     def refresh(e):
         error_text.value = ""

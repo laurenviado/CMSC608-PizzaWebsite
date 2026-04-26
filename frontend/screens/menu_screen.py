@@ -246,43 +246,104 @@ def menu_card(page, item, add_to_cart_callback):
 
         add_to_cart_callback(cart_item)
 
+    def fetch_review_summary(pizza_name):
+        try:
+            res = requests.get(
+                f"http://127.0.0.1:8000/reviews/summary",
+                params={"order_id": item["order_id"]},
+            )
+            data = res.json()
+            if data:
+                return data[0]["avg_rating"], data[0]["total_reviews"]
+        except:
+            pass
+
+        return 0, 0
+    
+    avg_rating, total_reviews = fetch_review_summary(item["pizza_name"])
+
     return ft.Container(
-        col={"xs": 12},
+        col={"xs": 12, "md": 4},
         bgcolor=AppColors.SURFACE,
         border=ft.border.all(1, AppColors.OUTLINE),
         border_radius=18,
         padding=16,
-        content=ft.Column(
-            spacing=10,
+        content=ft.Stack(
             controls=[
-                ft.Text(
-                    item["pizza_name"],
-                    size=20,
-                    weight=ft.FontWeight.BOLD,
-                    color=AppColors.TEXT,
-                ),
-                ft.Text(
-                    item["pizza_ingredients"],
-                    size=14,
-                    color=AppColors.MUTED_TEXT,
-                ),
-                ft.Row(
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ft.Column(
+                    spacing=10,
                     controls=[
-                        size_dropdown,
-                        price_text,
+                        ft.Text(
+                            item["pizza_name"],
+                            size=20,
+                            weight=ft.FontWeight.BOLD,
+                            color=AppColors.TEXT,
+                        ),
+
+                        ft.Text(
+                            item["pizza_ingredients"],
+                            size=14,
+                            color=AppColors.MUTED_TEXT,
+                        ),
+
+                        # ⭐ 👇 REVIEW SECTION ADDED HERE
+                        ft.Row(
+                            spacing=6,
+                            controls=[
+                                ft.Icon(
+                                    ft.Icons.STAR,
+                                    color=AppColors.PRIMARY,
+                                    size=16,
+                                ),
+                                ft.Text(
+                                    f"{avg_rating:.1f}",
+                                    size=14,
+                                    weight=ft.FontWeight.BOLD,
+                                    color=AppColors.TEXT,
+                                ),
+                                ft.Text(
+                                    f"({total_reviews} reviews)",
+                                    size=13,
+                                    color=AppColors.MUTED_TEXT,
+                                ),
+                            ],
+                        ),
+
+                        ft.Row(
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            controls=[
+                                size_dropdown,
+                                price_text,
+                            ],
+                        ),
+
+                        ft.ElevatedButton(
+                            "Add to Cart",
+                            style=ft.ButtonStyle(
+                                bgcolor=AppColors.PRIMARY,
+                                color=AppColors.WHITE,
+                                shape=ft.RoundedRectangleBorder(radius=12),
+                            ),
+                            on_click=handle_add_to_cart,
+                        ),
                     ],
                 ),
-                ft.ElevatedButton(
-                    "Add to Cart",
-                    style=ft.ButtonStyle(
-                        bgcolor=AppColors.PRIMARY,
-                        color=AppColors.WHITE,
-                        shape=ft.RoundedRectangleBorder(radius=12),
+
+                ft.Container(
+                    content=ft.Row(
+                        alignment=ft.MainAxisAlignment.END,
+                        controls=[
+                            ft.Image(
+                                src="https://images.unsplash.com/photo-1628840042765-356cda07504e",
+                                width=43,
+                                height=43,
+                                fit="cover",
+                                border_radius=30,
+                            )
+                        ],
                     ),
-                    on_click=handle_add_to_cart,
                 ),
             ],
-        ),
+        )
     )

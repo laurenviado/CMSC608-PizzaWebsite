@@ -10,6 +10,35 @@ from .schemas import OrderCreate, OrderItemCreate, OrderItemRead, OrderRead, Rev
 
 app = FastAPI()
 
+def get_auto_status(order: Order) -> str:
+    if order.order_status in ["completed", "cancelled"]:
+        return order.order_status
+
+    created_at = order.created_at
+    order_type = (order.order_type or "pickup").lower()
+
+    if not created_at:
+        return "placed"
+
+    elapsed_minutes = (datetime.utcnow() - created_at).total_seconds() / 60
+
+    if order_type == "pickup":
+        if elapsed_minutes < 2:
+            return "placed"
+        elif elapsed_minutes < 4:
+            return "preparing"
+        else:
+            return "ready"
+
+    if elapsed_minutes < 2:
+        return "placed"
+    elif elapsed_minutes < 4:
+        return "preparing"
+    elif elapsed_minutes < 6:
+        return "out_for_delivery"
+    else:
+        return "delivered"
+
 # flet and fast api work on different ports,
 # this is used to prevent requests from being blocked
 app.add_middleware(
@@ -53,13 +82,16 @@ def get_pizzas():
 # --- helper to build OrderRead inside a session ---
 
 def _build_order_read(order: Order) -> OrderRead:
+    auto_status = get_auto_status(order)
+
     return OrderRead(
         order_id=order.order_id,
         customer_name=order.customer_name,
         email=order.email,
+        order_status=get_auto_status(order),
         phone=order.phone,
         order_type=order.order_type,
-        order_status=order.order_status,
+        # order_status=auto_status, 
         subtotal=order.subtotal,
         discount_amount=order.discount_amount,
         tax_amount=order.tax_amount,
@@ -99,6 +131,8 @@ def create_order(order_data: OrderCreate):
             tax_amount=order_data.tax_amount,
             delivery_fee=order_data.delivery_fee,
             total_amount=order_data.total_amount,
+            order_status="placed",          
+            created_at=datetime.utcnow() 
         )
         session.add(order)
         session.flush()
@@ -160,7 +194,25 @@ def get_reviews(order_id: Optional[int] = None):
         if order_id:
             query = query.where(Review.order_id == order_id)
         return session.exec(query).all()
+    
 
+@app.get("/reviews/summary")
+def get_review_summary(pizza_name: str):
+    with Session(engine) as session:
+
+        reviews = session.exec(
+            select(Review.rating)
+            .join(OrderItem, Review.order_id == OrderItem.order_id)
+            .where(OrderItem.pizza_name == pizza_name)
+        ).all()
+
+        if not reviews:
+            return {"avg_rating": 0, "total_reviews": 0}
+
+        return {
+            "avg_rating": sum(reviews) / len(reviews),
+            "total_reviews": len(reviews)
+        }
 
 # --- management dashboard ---
 
@@ -240,3 +292,17 @@ def get_menu():
         item["sizes"].sort(key=lambda s: s["pizza_size"])
 
     return menu
+
+@app.patch("/orders/{order_id}/status")
+def update_order_status(order_id: int, status: dict):
+    with Session(engine) as session:
+        order = session.get(Order, order_id)
+        if not order:
+            raise HTTPException(status_code=404, detail="Order not found")
+
+        order.order_status = status["order_status"]
+        session.add(order)
+        session.commit()
+        session.refresh(order)
+
+        return order

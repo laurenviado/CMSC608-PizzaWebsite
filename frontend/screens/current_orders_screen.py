@@ -5,19 +5,21 @@ from utils.api import get as api_get
 
 
 def current_orders_screen(page: ft.Page) -> ft.View:
-    orders_column = ft.Column(spacing=12)
+    # orders_column = ft.Column(spacing=12)
+    orders_grid = ft.ResponsiveRow(run_spacing=16, spacing=16)
 
     def open_order(order):
         page.current_order = order
         page.navigate("/order-tracking")
 
+
     def render_orders():
-        orders_column.controls.clear()
+        orders_grid.controls.clear()
 
         try:
             all_orders = api_get("/orders")
         except Exception as ex:
-            orders_column.controls.append(
+            orders_grid.controls.append(
                 ft.Text(f"Could not load orders: {ex}", color=AppColors.PRIMARY)
             )
             return
@@ -25,7 +27,7 @@ def current_orders_screen(page: ft.Page) -> ft.View:
         active_orders = [order for order in all_orders if is_active_order(order)]
 
         if not active_orders:
-            orders_column.controls.append(
+            orders_grid.controls.append(
                 ft.Text(
                     "No current orders.",
                     size=16,
@@ -37,8 +39,9 @@ def current_orders_screen(page: ft.Page) -> ft.View:
         for order in reversed(active_orders):
             status = get_auto_status(order)
 
-            orders_column.controls.append(
+            orders_grid.controls.append(
                 ft.Container(
+                    col={"xs": 12, "md": 6},
                     bgcolor=AppColors.SURFACE,
                     border=ft.border.all(1, AppColors.OUTLINE),
                     border_radius=16,
@@ -120,7 +123,7 @@ def current_orders_screen(page: ft.Page) -> ft.View:
                                 ),
                             ],
                         ),
-                        orders_column,
+                        orders_grid,
                     ],
                 ),
             )

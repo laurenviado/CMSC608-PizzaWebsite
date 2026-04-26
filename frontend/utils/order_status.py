@@ -1,18 +1,30 @@
 from datetime import datetime
+from typing import Optional
 
+# Optional: import your model if you're using type hints
+# from .models import Order
 
-def get_auto_status(order):
-    created_at = order.get("created_at")
-    order_type = (order.get("order_type") or "pickup").lower()
+def get_auto_status(order) -> str:
+    """
+    Automatically determine order status based on time elapsed.
+    Works with SQLModel Order objects.
+    """
+
+    # protect final states (optional but recommended)
+    if getattr(order, "order_status", None) in ["completed", "cancelled"]:
+        return order.order_status
+
+    created_at: Optional[datetime] = getattr(order, "created_at", None)
+    order_type = (getattr(order, "order_type", "pickup") or "pickup").lower()
 
     if not created_at:
         return "placed"
 
-    if isinstance(created_at, str):
-        created_at = datetime.fromisoformat(created_at)
+    # ensure UTC consistency
+    now = datetime.utcnow()
+    elapsed_minutes = (now - created_at).total_seconds() / 60
 
-    elapsed_minutes = (datetime.now() - created_at).total_seconds() / 60
-
+    # pickup logic
     if order_type == "pickup":
         if elapsed_minutes < 2:
             return "placed"
@@ -21,6 +33,7 @@ def get_auto_status(order):
         else:
             return "ready"
 
+    # delivery logic
     if elapsed_minutes < 2:
         return "placed"
     elif elapsed_minutes < 4:
@@ -29,8 +42,7 @@ def get_auto_status(order):
         return "out_for_delivery"
     else:
         return "delivered"
-
-
+    
 def is_active_order(order):
     status = get_auto_status(order)
     return status not in ["ready", "delivered"]
